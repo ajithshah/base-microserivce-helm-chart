@@ -4,4 +4,3 @@ description: A generic Helm chart for deploying a microservice
 type: application
 version: 1.0.0
 appVersion: 1.0.0
-
