@@ -1,4 +1,4 @@
-# microservice
+# Microservice
 
 A generic, config-driven Helm chart for deploying a microservice. Containers,
 init containers, scaling, ingress, secrets, and monitoring are all driven from `values.yaml`
@@ -152,12 +152,22 @@ externalSecrets:
 
 ## Sample values
 
-See [`sample/`](sample/) for runnable example values files (HTTP service with Ingress/HPA,
-and a KEDA-scaled worker).
+See [`sample/`](sample/) for runnable example values files:
+
+- `values.yaml` — HTTP service with Ingress, standard HPA, PDB, ServiceMonitor.
+- `values-keda.yaml` — background worker scaled by a KEDA `ScaledObject`.
+- `values-eso.yaml` — secret synced via the External Secrets Operator.
+- `values-gatewayapi.yaml` — HTTP service exposed via Gateway API `HTTPRoute`.
 
 ## Validating locally
 
 ```bash
 helm lint .
 helm template <release-name> . -f my-values.yaml
+
+# Each sample should also lint/render cleanly on its own
+helm lint . -f sample/values.yaml
+helm lint . -f sample/values-keda.yaml
+helm lint . -f sample/values-eso.yaml
+helm lint . -f sample/values-gatewayapi.yaml
 ```
