@@ -5,6 +5,12 @@ on:
     branches: [master]
     paths:
       - Chart.yaml
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Release even if the version's tag already exists (overwrites it)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
