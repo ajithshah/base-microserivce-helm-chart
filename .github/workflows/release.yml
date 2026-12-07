@@ -42,7 +42,10 @@ jobs:
       - name: Skip if this version was already released
         id: check
         run: |
-          if git rev-parse "${{ steps.chart.outputs.tag }}" >/dev/null 2>&1; then
+          if [ "${{ inputs.force }}" = "true" ]; then
+            echo "force=true, releasing regardless of existing tag."
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          elif git rev-parse "${{ steps.chart.outputs.tag }}" >/dev/null 2>&1; then
             echo "Tag ${{ steps.chart.outputs.tag }} already exists, skipping release."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
