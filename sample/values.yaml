@@ -1,0 +1,127 @@
+# Sample values for the microservice chart.
+# Demonstrates a real-ish service: HTTP app container behind a Service + Ingress,
+# a DB-wait init container, config from both a ConfigMap and a Secret (multiple refs),
+# standard HPA, PDB and Prometheus scraping.
+#
+# Try it out:
+#   helm lint .. -f values.yaml
+#   helm template my-release .. -f values.yaml
+
+namespace: "default"
+
+nameOverride: ""
+fullnameOverride: "my-service"
+
+serviceAccount:
+  create: true
+  automount: false
+
+# Labels used as the selector for Deployment/Service/PDB - required.
+selectorLabels:
+  app: my-service
+
+podLabels:
+  tier: backend
+
+commonLabels:
+  team: platform
+
+podAnnotations:
+  prometheus.io/scrape: "true"
+
+service:
+  enable: true
+  type: ClusterIP
+  portConf:
+    - port: 8080
+      targetPort: 8080
+      name: http
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+  hosts:
+    - host: my-service.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+          servicePort: 8080
+  tls:
+    - secretName: my-service-tls
+      hosts:
+        - my-service.example.com
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 75
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+configMaps:
+  - name: my-service-config
+    data:
+      app.conf: |
+        log_level=info
+        feature_x=enabled
+
+secrets:
+  - name: my-service-secret
+    type: Opaque
+    stringData:
+      DB_PASSWORD: "changeme"
+
+deploymentConf:
+  replicaCount: 2
+
+  initContainers:
+    - name: wait-for-db
+      image: busybox:1.36
+      command: ["sh", "-c", "until nc -z my-db 5432; do sleep 1; done"]
+
+  appContainers:
+    - name: app
+      image: "myregistry/my-service:1.0.0"
+      imagePullPolicy: IfNotPresent
+      env:
+        ENVIRONMENT: "production"
+      envFrom:
+        configMapRefs:
+          - my-service-config
+        secretRefs:
+          - my-service-secret
+      portConf:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+      resources:
+        limits:
+          cpu: "500m"
+          memory: "256Mi"
+        requests:
+          cpu: "250m"
+          memory: "128Mi"
+      livenessProbe:
+        httpGet:
+          path: /health
+          port: 8080
+        initialDelaySeconds: 5
+        periodSeconds: 10
+      readinessProbe:
+        httpGet:
+          path: /readiness
+          port: 8080
+        initialDelaySeconds: 5
+        periodSeconds: 10
+
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    path: "/actuator/prometheus"
+    port: "http"

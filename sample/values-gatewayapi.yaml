@@ -1,0 +1,54 @@
+# Sample values demonstrating Gateway API (HTTPRoute) instead of Ingress.
+# Assumes a Gateway named "my-gateway" already exists in the "gateway-system" namespace -
+# this chart only renders the HTTPRoute that attaches to it.
+#
+# Try it out:
+#   helm lint .. -f values-gatewayapi.yaml
+#   helm template my-service .. -f values-gatewayapi.yaml
+
+namespace: "default"
+
+fullnameOverride: "my-service"
+
+selectorLabels:
+  app: my-service
+
+service:
+  enable: true
+  portConf:
+    - port: 8080
+      targetPort: 8080
+      name: http
+
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: my-gateway
+      namespace: gateway-system
+      sectionName: http
+  hostnames:
+    - my-service.example.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - port: 8080
+
+deploymentConf:
+  replicaCount: 2
+  appContainers:
+    - name: app
+      image: "myregistry/my-service:1.0.0"
+      portConf:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+      resources:
+        limits:
+          cpu: "500m"
+          memory: "256Mi"
+        requests:
+          cpu: "250m"
+          memory: "128Mi"

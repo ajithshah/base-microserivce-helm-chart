@@ -1,0 +1,334 @@
+# Default values for microservice.
+
+namespace: "default"
+
+# Image pull secrets (if pulling images from a private registry)
+imagePullSecrets: []
+# Example:
+# imagePullSecrets:
+#   - name: my-registry-secret
+
+# Overrides the default chart name
+nameOverride: ""
+fullnameOverride: ""
+
+  # Service Account settings
+serviceAccount:
+  create: false
+  automount: false
+  annotations: {}
+  name: ""
+# Example:
+# serviceAccount:
+#   create: true
+#   name: my-service-account
+#   annotations:
+#     eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/my-role
+
+# Pod annotations and labels
+podAnnotations: {}
+selectorLabels: {}
+podLabels: {}
+commonLabels: {}
+
+# Pod security context
+podSecurityContext: {}
+# Example:
+# podSecurityContext:
+#   fsGroup: 2000
+
+# Security context for containers
+securityContext: {}
+# Example:
+# securityContext:
+#   runAsUser: 1000
+#   runAsNonRoot: true
+#   readOnlyRootFilesystem: true
+
+# Service settings
+service:
+  enable: false
+  type: ClusterIP
+  portConf: []
+  annotations: {}
+# Example:
+# service:
+#   enable: true
+#   type: LoadBalancer
+#   portConf:
+#     - port: 8080
+#       targetPort: 8080
+#       name: http
+
+# Ingress settings
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts: []
+  tls: []
+# Example:
+# ingress:
+#   enabled: true
+#   className: nginx
+#   annotations:
+#     nginx.ingress.kubernetes.io/rewrite-target: /
+#   hosts:
+#     - host: my-service.example.com
+#       paths:
+#         - path: /
+#           pathType: Prefix
+#           servicePort: 8080
+#   tls:
+#     - secretName: my-service-tls
+#       hosts:
+#         - my-service.example.com
+
+# Gateway API HTTPRoute - alternative to Ingress for clusters using Gateway API.
+# Requires an existing Gateway (referenced via parentRefs); this chart does not create one.
+httpRoute:
+  enabled: false
+  annotations: {}
+  parentRefs: []
+  hostnames: []
+  rules: []
+# Example:
+# httpRoute:
+#   enabled: true
+#   parentRefs:
+#     - name: my-gateway
+#       namespace: gateway-system
+#       sectionName: http
+#   hostnames:
+#     - my-service.example.com
+#   rules:
+#     - matches:
+#         - path:
+#             type: PathPrefix
+#             value: /
+#       backendRefs:
+#         - port: 8080
+#     # backendRefs[].name defaults to the chart's fullname if omitted.
+#     # Add a second rule/backendRef with its own "weight" for traffic splitting.
+
+# Horizontal Pod Autoscaler (ignored if deploymentConf.keda.enable is true)
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 80
+  targetMemoryUtilizationPercentage: ""
+# Example:
+# autoscaling:
+#   enabled: true
+#   minReplicas: 2
+#   maxReplicas: 10
+#   targetCPUUtilizationPercentage: 70
+#   targetMemoryUtilizationPercentage: 80
+
+# Secrets
+secrets: []
+# Example:
+# secrets:
+#   - name: my-secret
+#     type: Opaque
+#     stringData:
+#       API_KEY: "changeme"
+
+# ClusterSecretStore (https://external-secrets.io) - optional, cluster-scoped secret store
+# used by externalSecrets below. Requires the External Secrets Operator to be installed.
+# Auth is via serviceAccount (the chart's own ServiceAccount, annotated for IRSA / Workload
+# Identity - see serviceAccount.annotations above).
+clusterSecretStore:
+  enabled: false
+  name: cluster-secret-store
+  provider: aws # aws | gcp
+  aws:
+    service: SecretsManager
+    region: us-east-2
+  gcp:
+    projectID: ""
+    clusterLocation: ""
+    clusterName: ""
+
+# External Secrets Operator ExternalSecret resources.
+# Optional - leave empty if ESO isn't installed on the cluster. Each entry syncs one or more
+# remote secrets into a single Kubernetes Secret via secretStoreName (a SecretStore or
+# ClusterSecretStore already present on the cluster, e.g. the one above).
+externalSecrets: []
+# Example:
+# externalSecrets:
+#   - name: webapp-secrets
+#     namespace: my-app-namespace
+#     refreshInterval: "168h"
+#     secretStoreName: cluster-secret-store
+#     targetSecretName: webapp-secrets
+#     dataFrom:
+#       - remoteKey: applications/prod/db/dbsecret
+#       - remoteKey: applications/prod/shared/third-party-integrations
+
+# Additional volumes
+volumes: []
+# Example:
+# volumes:
+#   - name: config-volume
+#     configMap:
+#       name: my-config-map
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Custom deployment specifications
+deploymentSpec:
+  enabled: false
+  spec: ""
+# Example:
+# deploymentSpec:
+#   enabled: true
+#   spec: |
+#     strategy:
+#       type: RollingUpdate
+#       rollingUpdate:
+#         maxUnavailable: 1
+#         maxSurge: 1
+
+# Custom pod specifications
+podSpec:
+  enabled: false
+  spec: ""
+# Example:
+# podSpec:
+#   enabled: true
+#   spec: |
+#     priorityClassName: high-priority
+
+# Deployment configuration
+deploymentConf:
+  replicaCount: 1
+  keda:
+    enable: false
+    # maxReplicaCount: 2
+    # minReplicaCount: 1
+    # pollingInterval: 30
+    # trigger: |
+    #   - metadata:
+    #       adminURL: http://pulsar-proxy.pulsar.svc.cluster.local
+    #       isPartitionedTopic: "true"
+    #       msgBacklogThreshold: "100"
+    #       subscription: my-app-subscription
+    #       topic: persistent://my-tenant/my-namespace/my-topic
+    #     type: pulsar
+
+  strategy:
+    maxSurge: "25%"
+    maxUnavailable: "0"
+
+  initContainers: []
+  # Example:
+  # initContainers:
+  #   - name: init-db
+  #     image: busybox
+  #     command: ['sh', '-c', 'until nc -z db 5432; do sleep 1; done']
+  #     volumeMounts:
+  #       - name: config-volume
+  #         mountPath: /etc/config
+  #     env:
+  #       ENV_VAR: "value"
+  #     envFrom:
+  #       secretRefs:
+  #         - "my-secret"
+  #         - "my-other-secret"
+  #       configMapRefs:
+  #         - "my-config"
+  #         - "my-other-config"
+
+  appContainers: []
+  # Example:
+  # appContainers:
+  #   - name: my-app
+  #     image: my-app-image:latest
+  #     imagePullPolicy: Always
+  #     env:
+  #       ENV_VAR: "production"
+  #     envFrom:
+  #       secretRefs:
+  #         - "my-secret"
+  #         - "my-other-secret"
+  #       configMapRefs:
+  #         - "my-config"
+  #         - "my-other-config"
+  #       secretKeyRef:
+  #       - secretName: otel-secret
+  #         key: OTEL_EXPORTER_OTLP_TRACES_HEADERS
+  #         name: OTEL_EXPORTER_OTLP_TRACES_HEADERS
+  #     portConf:
+  #       - name: http
+  #         containerPort: 8080
+  #         protocol: TCP
+  #     resources:
+  #       limits:
+  #         cpu: "500m"
+  #         memory: "256Mi"
+  #       requests:
+  #         cpu: "250m"
+  #         memory: "128Mi"
+  #     volumeMounts:
+  #       - name: config-volume
+  #         mountPath: /etc/config
+  #     livenessProbe: 
+  #       httpGet:
+  #         path: /health
+  #         port: 8080
+  #       initialDelaySeconds: 5
+  #       periodSeconds: 10
+  #     readinessProbe:
+  #       httpGet:
+  #         path: /readiness
+  #         port: 8080
+  #       initialDelaySeconds: 5
+  #       periodSeconds: 10
+  #     lifecycle:
+  #       preStop:
+  #         exec:
+  #           command: ["/bin/sh", "-c", "sleep 5"]
+
+# PodDisruptionBudget configuration
+pdb:
+  enabled: true
+  # Specify either minAvailable or maxUnavailable, not both
+  minAvailable: 1
+  # maxUnavailable: 1
+
+metrics:
+  enabled: false
+  serviceMonitor:
+    enabled: false
+    namespace: ""
+    interval: ""
+    scrapeTimeout: ""
+    relabelings: []
+    tlsConfig: {}
+    bearerTokenSecret: ""
+    additionalLabels: {}
+    path: "/actuator/prometheus"
+    port: "http"
+  podMonitoring:
+    enabled: false
+    namespace: ""
+    interval: ""
+    scrapeTimeout: ""
+    relabelings: []
+    tlsConfig: {}
+    bearerTokenSecret: ""
+    additionalLabels: {}
+    path: "/actuator/prometheus"
+    port: "http"
+
+configMaps: []
+# Example:
+# configMaps:
+#   - name: my-config
+#     data:
+#       app.conf: |
+#         key=value

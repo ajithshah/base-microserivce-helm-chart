@@ -1,0 +1,57 @@
+# Sample values demonstrating External Secrets Operator (ESO) integration:
+# a ClusterSecretStore (AWS Secrets Manager) plus an ExternalSecret that syncs multiple
+# remote secrets into one Kubernetes Secret, consumed by the app container via envFrom.
+# Requires ESO's CRDs/controller to already be installed on the cluster to actually
+# reconcile - this only renders the chart's own resources.
+#
+# Try it out:
+#   helm lint .. -f values-eso.yaml
+#   helm template my-service .. -f values-eso.yaml
+
+namespace: "default"
+
+fullnameOverride: "my-service"
+
+selectorLabels:
+  app: my-service
+
+serviceAccount:
+  create: true
+  name: external-secret-operator
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/external-secrets-role
+
+clusterSecretStore:
+  enabled: true
+  name: cluster-secret-store
+  provider: aws
+  aws:
+    service: SecretsManager
+    region: us-east-2
+
+# ESO watches this and materializes it into a Kubernetes Secret named "my-service-secret".
+externalSecrets:
+  - name: my-service-external-secret
+    refreshInterval: "1h"
+    secretStoreName: cluster-secret-store
+    targetSecretName: my-service-secret
+    dataFrom:
+      - remoteKey: applications/prod/my-service/db
+      - remoteKey: applications/prod/shared/third-party-integrations
+
+deploymentConf:
+  replicaCount: 1
+  appContainers:
+    - name: app
+      image: "myregistry/my-service:1.0.0"
+      envFrom:
+        # Synced from the ExternalSecret above once ESO reconciles it.
+        secretRefs:
+          - my-service-secret
+      resources:
+        limits:
+          cpu: "500m"
+          memory: "256Mi"
+        requests:
+          cpu: "250m"
+          memory: "128Mi"

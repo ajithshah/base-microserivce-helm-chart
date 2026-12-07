@@ -1,0 +1,57 @@
+{{- if and .Values.metrics.enabled .Values.metrics.podMonitoring.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ include "microservice.fullname" . }}
+  {{- if .Values.metrics.podMonitoring.namespace }}
+  namespace: {{ .Values.metrics.podMonitoring.namespace }}
+  {{- else }}
+  namespace: {{ .Release.Namespace }}
+  {{- end }}
+  labels:
+    {{- include "microservice.labels" . | nindent 4 }}
+    {{- if .Values.metrics.podMonitoring.additionalLabels }}
+    {{- toYaml .Values.metrics.podMonitoring.additionalLabels | nindent 4 }}
+    {{- end }}
+spec:
+  namespaceSelector:
+    matchNames:
+    - {{ .Values.namespace }}
+  selector:
+    matchLabels:
+      {{- include "microservice.selectorLabels" . | nindent 6 }}
+  podMetricsEndpoints:
+  - port: {{ .Values.metrics.podMonitoring.port | default "http" }}
+    path: {{ .Values.metrics.podMonitoring.path | default "/actuator/prometheus" }}
+    interval: {{ .Values.metrics.podMonitoring.interval | default "30s" }}
+    scrapeTimeout: {{ .Values.metrics.podMonitoring.scrapeTimeout | default "10s" }}
+    {{- if .Values.metrics.podMonitoring.tlsConfig }}
+    tlsConfig:
+      {{- toYaml .Values.metrics.podMonitoring.tlsConfig | nindent 6 }}
+    {{- end }}
+    {{- if .Values.metrics.podMonitoring.bearerTokenSecret }}
+    bearerTokenSecret:
+      key: token
+      name: {{ .Values.metrics.podMonitoring.bearerTokenSecret }}
+    {{- end }}
+    {{- if .Values.metrics.podMonitoring.relabelings }}
+    relabelings:
+      {{- toYaml .Values.metrics.podMonitoring.relabelings | nindent 6 }}
+    {{- else }}
+    relabelings:
+    - action: labelmap
+      regex: __meta_kubernetes_pod_label_(.+)
+    - action: replace
+      sourceLabels:
+      - __meta_kubernetes_namespace
+      targetLabel: kubernetes_namespace
+    - action: replace
+      sourceLabels:
+      - __meta_kubernetes_pod_label_component
+      targetLabel: job
+    - action: replace
+      sourceLabels:
+      - __meta_kubernetes_pod_name
+      targetLabel: kubernetes_pod_name
+    {{- end }}
+{{- end }}

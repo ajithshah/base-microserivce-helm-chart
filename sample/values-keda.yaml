@@ -1,0 +1,44 @@
+# Sample values demonstrating KEDA-driven autoscaling instead of the standard HPA.
+# KEDA takes precedence over autoscaling.enabled when both are set.
+#
+# Try it out:
+#   helm lint .. -f values-keda.yaml
+#   helm template my-worker .. -f values-keda.yaml
+
+namespace: "default"
+
+fullnameOverride: "my-worker"
+
+selectorLabels:
+  app: my-worker
+
+deploymentConf:
+  keda:
+    enable: true
+    minReplicaCount: 1
+    maxReplicaCount: 10
+    pollingInterval: 30
+    cooldownPeriod: 120
+    trigger: |
+      - type: pulsar
+        metadata:
+          adminURL: http://pulsar-proxy.pulsar.svc.cluster.local
+          isPartitionedTopic: "true"
+          msgBacklogThreshold: "100"
+          subscription: my-worker-subscription
+          topic: persistent://my-tenant/my-namespace/my-topic
+
+  appContainers:
+    - name: worker
+      image: "myregistry/my-worker:1.0.0"
+      resources:
+        limits:
+          cpu: "500m"
+          memory: "256Mi"
+        requests:
+          cpu: "250m"
+          memory: "128Mi"
+
+pdb:
+  enabled: true
+  minAvailable: 1

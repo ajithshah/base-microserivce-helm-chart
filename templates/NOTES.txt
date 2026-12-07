@@ -1,0 +1,20 @@
+{{- $fullName := include "microservice.fullname" . -}}
+microservice chart "{{ $fullName }}" deployed to namespace "{{ .Values.namespace }}".
+
+{{- if .Values.ingress.enabled }}
+Ingress hosts:
+{{- range .Values.ingress.hosts }}
+  - http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}
+{{- end }}
+{{- else if .Values.service.enable }}
+Service "{{ $fullName }}" is reachable in-cluster at:
+{{- range .Values.service.portConf }}
+  {{ $fullName }}.{{ $.Values.namespace }}.svc.cluster.local:{{ .port }}
+{{- end }}
+{{- else }}
+No Service or Ingress is enabled. Set service.enable=true or ingress.enabled=true to expose this app.
+{{- end }}
+
+Check the status of your deployment:
+  kubectl -n {{ .Values.namespace }} rollout status deployment/{{ $fullName }}
+  kubectl -n {{ .Values.namespace }} get pods --selector='{{ range $k, $v := .Values.selectorLabels }}{{ $k }}={{ $v }},{{ end }}' # trim trailing comma

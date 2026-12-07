@@ -1,0 +1,15 @@
+{{- range .Values.configMaps }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Values.namespace }}
+  labels:
+    {{- include "microservice.labels" $ | nindent 4 }}
+data:
+  {{- range $key, $content := .data }}
+  {{ $key }}: |
+    {{- $content | toString | nindent 4 }}
+  {{- end }}
+{{- end }}

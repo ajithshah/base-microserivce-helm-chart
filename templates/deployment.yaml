@@ -1,0 +1,167 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "microservice.fullname" . }}
+  labels:
+    {{- include "microservice.labels" . | nindent 4 }}
+  namespace: {{ .Values.namespace }}
+spec:
+  {{- if .Values.deploymentConf.shutdown }}
+  {{/* Service is shutdown - always 0 replicas regardless of KEDA/HPA */}}
+  replicas: 0
+  {{- else if not (or .Values.deploymentConf.keda.enable .Values.autoscaling.enabled) }}
+  {{/* Normal service without KEDA/HPA - use configured replicas */}}
+  replicas: {{ .Values.deploymentConf.replicaCount | int }}
+  {{- end }}
+  {{/* If KEDA or HPA is enabled and not shutdown, don't set replicas - let them manage it */}}
+  {{- if .Values.deploymentSpec.enabled }}
+  {{- .Values.deploymentSpec.spec | trim | nindent 2 }}
+  {{- end }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: {{ .Values.deploymentConf.strategy.maxSurge }}
+      maxUnavailable: {{ .Values.deploymentConf.strategy.maxUnavailable }}
+  selector:
+    matchLabels:
+      {{- include "microservice.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        {{- range $key, $value := .Values.podAnnotations }}
+        {{ $key }}: {{ $value | quote }}
+        {{- end }}
+      labels:
+        {{- include "microservice.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- if .Values.podSpec.enabled }}
+      {{- .Values.podSpec.spec | trim | nindent 6 }}
+      {{- end -}}
+      {{ with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 6 }}
+      {{- end }}
+      serviceAccountName: {{ include "microservice.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      initContainers:
+      {{- range .Values.deploymentConf.initContainers }}
+      - name: {{ .name }}
+        image: {{ .image }}
+        imagePullPolicy: {{ .pullPolicy | default "Always" }}
+        {{- with .volumeMounts }}
+        volumeMounts:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- if not (empty .env) }}
+        env:
+          {{- range $key, $value := .env }}
+          - name: {{ $key }}
+            value: {{ $value }}
+          {{- end }}
+        {{- end }}
+        {{- if and .envFrom (or (not (empty .envFrom.configMapRefs)) (not (empty .envFrom.secretRefs))) }}
+        envFrom:
+          {{- range .envFrom.secretRefs }}
+          - secretRef:
+              name: {{ . }}
+          {{- end }}
+          {{- range .envFrom.configMapRefs }}
+          - configMapRef:
+              name: {{ . }}
+          {{- end }}
+        {{- end }}
+      {{- end }}
+      containers:
+      {{- range .Values.deploymentConf.appContainers }}
+      - name: {{ .name }}
+        {{- with .securityContext }}
+        securityContext:
+          {{- toYaml . | nindent 12 }}
+        {{- end }}
+        image: "{{ .image }}"
+        imagePullPolicy: {{ .pullPolicy | default "Always" }}
+        {{- if or (not (empty .env)) (and .envFrom (or (not (empty .envFrom.secretKeyRef)) (not (empty .envFrom.configMapKeyRef)))) }}
+        env:
+          {{- range $key, $value := .env }}
+          - name: {{ $key }}
+            value: {{ $value }}
+          {{- end }}
+          {{- if and .envFrom (not (empty .envFrom.secretKeyRef)) }}
+          {{- range .envFrom.secretKeyRef }}
+          - name: {{ .name }}
+            valueFrom:
+              secretKeyRef:
+                name: {{ .secretName }}
+                key: {{ .key }}
+          {{- end }}
+          {{- end }}
+          {{- if and .envFrom (not (empty .envFrom.configMapKeyRef)) }}
+          {{- range .envFrom.configMapKeyRef }}
+          - name: {{ .name }}
+            valueFrom:
+              configMapKeyRef:
+                name: {{ .configMapName }}
+                key: {{ .key }}
+          {{- end }}
+          {{- end }}
+        {{- end }}
+        {{- if and .envFrom (or (not (empty .envFrom.configMapRefs)) (not (empty .envFrom.secretRefs))) }}
+        envFrom:
+          {{- range .envFrom.secretRefs }}
+          - secretRef:
+              name: {{ . }}
+          {{- end }}
+          {{- range .envFrom.configMapRefs }}
+          - configMapRef:
+              name: {{ . }}
+          {{- end }}
+        {{- end }}
+        {{- if not (empty .portConf) }}
+        ports:
+          {{- range .portConf }}
+          - name: {{ .name }}
+            containerPort: {{ .containerPort }}
+            protocol: {{ .protocol }}
+          {{- end }}
+        {{- end }}
+        {{- if .livenessProbe }}
+        livenessProbe:
+          {{- toYaml .livenessProbe | nindent 10 }}
+        {{- end }}
+        {{- if .readinessProbe }}
+        readinessProbe:
+          {{- toYaml .readinessProbe | nindent 10 }}
+        {{- end }}
+        {{- if .resources }}
+        resources:
+          {{- toYaml .resources | nindent 10 }}
+        {{- end }}
+        {{- if .lifecycle }}
+        lifecycle:
+          {{- toYaml .lifecycle | nindent 10 }}
+        {{- end }}
+        {{- with .volumeMounts }}
+        volumeMounts:
+          {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- end }}
+      {{- with .Values.volumes }}
+      volumes:
+        {{- toYaml . | nindent 6 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 6 }}
+      {{- end }}

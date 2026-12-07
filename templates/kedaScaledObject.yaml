@@ -1,0 +1,33 @@
+{{- if and .Values.deploymentConf.keda.enable (not .Values.deploymentConf.shutdown) }}
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "microservice.fullname" . }}
+  namespace: {{ .Values.namespace }}
+spec:
+  maxReplicaCount: {{ .Values.deploymentConf.keda.maxReplicaCount }}
+  minReplicaCount: {{ .Values.deploymentConf.keda.minReplicaCount }}
+  pollingInterval: {{ .Values.deploymentConf.keda.pollingInterval }}
+  scaleTargetRef:
+    name: {{ include "microservice.fullname" . }}
+  triggers:
+  {{- .Values.deploymentConf.keda.trigger | trim  | nindent 2 }}
+  {{- if .Values.deploymentConf.keda.cooldownPeriod }}
+  cooldownPeriod: {{ .Values.deploymentConf.keda.cooldownPeriod }}
+  {{- end }}
+  {{- if .Values.deploymentConf.keda.initialCooldownPeriod }}
+  initialCooldownPeriod: {{ .Values.deploymentConf.keda.initialCooldownPeriod }}
+  {{- end }}
+  {{- if .Values.deploymentConf.keda.fallback }}
+  fallback:
+    failureThreshold: {{ .Values.deploymentConf.keda.fallback.failureThreshold | default 3 }}
+    replicas: {{ .Values.deploymentConf.keda.fallback.replicas | default 2 }}
+  {{- end }}
+  {{- if .Values.deploymentConf.keda.idleReplicaCount }}
+  idleReplicaCount: {{ .Values.deploymentConf.keda.idleReplicaCount }}
+  {{- end }}
+  {{- if .Values.deploymentConf.keda.advanced }}
+  advanced:
+  {{- .Values.deploymentConf.keda.advanced | trim  | nindent 4 }}
+  {{- end }}
+{{- end }}
