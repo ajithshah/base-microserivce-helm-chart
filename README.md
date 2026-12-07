@@ -171,3 +171,15 @@ helm lint . -f sample/values-keda.yaml
 helm lint . -f sample/values-eso.yaml
 helm lint . -f sample/values-gatewayapi.yaml
 ```
+
+## Releasing
+
+Bump `version` in `Chart.yaml` and push to `master`. [`.github/workflows/release.yml`](.github/workflows/release.yml)
+then packages the chart, attaches it to a GitHub Release tagged `v<version>`, and pushes it as
+an OCI artifact to `ghcr.io/<owner>/charts`:
+
+```bash
+helm install <release-name> oci://ghcr.io/<owner>/charts/microservice --version <version>
+```
+
+A version that's already tagged is skipped, so re-pushing without bumping `version` is a no-op.

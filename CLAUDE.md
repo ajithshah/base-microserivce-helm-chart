@@ -43,9 +43,15 @@ helm template test . -f <values> --show-only templates/<file>.yaml \
   | python3 -c "import sys, yaml, json; print(json.dumps(list(yaml.safe_load_all(sys.stdin))[0], indent=2))"
 ```
 
-There are no other build/test/lint tooling in this repo (no CI config, no Makefile) — `helm
-lint`/`helm template` against the chart and all four `sample/*.yaml` files is the full
-verification loop.
+`helm lint`/`helm template` against the chart and all four `sample/*.yaml` files is the full
+local verification loop — there's no other test tooling in this repo.
+
+## Releasing
+
+`.github/workflows/release.yml` packages the chart and publishes it (GitHub Release +
+`ghcr.io/<owner>/charts` OCI push) whenever `version` in `Chart.yaml` changes on `master`; a
+version whose tag (`v<version>`) already exists is skipped. Bumping `version` is therefore the
+release trigger — do it as part of any PR that should ship.
 
 ## Architecture
 
